@@ -9,7 +9,7 @@ define Package/luci-app-simax-quicksetup
   CATEGORY:=LuCI
   SUBMENU:=3. Applications
   TITLE:=SIMAX Smart Quick Setup
-  DEPENDS:=+luci-base +rpcd +rpcd-mod-file +iw +iwinfo
+  DEPENDS:=+luci-base +rpcd +rpcd-mod-file +iw +iwinfo +ppp +ppp-mod-pppoe +luci-proto-ppp
   PKGARCH:=all
 endef
 define Package/luci-app-simax-quicksetup/description
