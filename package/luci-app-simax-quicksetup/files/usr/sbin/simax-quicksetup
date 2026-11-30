@@ -123,6 +123,9 @@ apply() {
 	token="$(make_backup)"
 	if [ "$mode" = ap ]; then
 		uci set dhcp.lan.ignore='1'
+		uci set dhcp.lan.ra='disabled'
+		uci set dhcp.lan.dhcpv6='disabled'
+		uci set dhcp.lan.ndp='disabled'
 		uci set network.lan.proto='static'; uci set network.lan.ipaddr="$lan_ip"; uci set network.lan.netmask='255.255.255.0'
 		for radio in $radio_list; do
 			sec="simax_ap_$radio"; uci -q delete "wireless.$sec" || true
