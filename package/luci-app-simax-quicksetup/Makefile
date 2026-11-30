@@ -22,6 +22,8 @@ define Package/luci-app-simax-quicksetup/install
 	$(INSTALL_BIN) ./files/usr/sbin/simax-quicksetup $(1)/usr/sbin/simax-quicksetup
 	$(INSTALL_DIR) $(1)/etc/init.d
 	$(INSTALL_BIN) ./files/etc/init.d/simax-quicksetup-rollback $(1)/etc/init.d/simax-quicksetup-rollback
+	$(INSTALL_DIR) $(1)/etc/rc.d
+	$(LN) ../init.d/simax-quicksetup-rollback $(1)/etc/rc.d/S01simax-quicksetup-rollback
 	$(INSTALL_DIR) $(1)/usr/share/luci/menu.d
 	$(INSTALL_DATA) ./files/usr/share/luci/menu.d/luci-app-simax-quicksetup.json $(1)/usr/share/luci/menu.d/
 	$(INSTALL_DIR) $(1)/usr/share/rpcd/acl.d
