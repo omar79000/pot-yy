@@ -1,7 +1,7 @@
 {
   "luci-app-simax-quicksetup": {
     "description": "Run the SIMAX Smart Quick Setup helper",
-    "read": { "file": { "exec": { "/usr/sbin/simax-quicksetup": [ "*" ] } } },
+    "read": { "file": { "exec": { "/usr/sbin/simax-quicksetup": [ "detect" ] } } },
     "write": { "file": { "exec": { "/usr/sbin/simax-quicksetup": [ "*" ] } } }
   }
 }
