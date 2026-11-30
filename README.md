@@ -1,6 +1,6 @@
 # Tecsmart Quick Setup — original extraction
 
-The original Tecsmart Quick Setup source snapshot is being staged here after extraction from the SIMAX1800T firmware.
+The original Tecsmart Quick Setup source snapshot has been extracted from the SIMAX1800T firmware and is stored in [`original/TECSMART-QUICKSETUP-ORIGINAL-SOURCE-BUNDLE.tar.gz`](original/TECSMART-QUICKSETUP-ORIGINAL-SOURCE-BUNDLE.tar.gz).\n\nBundle SHA-256: `e38beffa64beb7d2e38bd914b8a20572548c38a2edf4f8c9b5cd85ac8fc93442`
 
 Source firmware SHA-256: `4c2bd38cb8bf1449a1e8c65989a7346e439dea01688179c4bdb16386b80978ce`
 Extraction workflow: https://github.com/omar79000/omar-open-wrt/actions/runs/46495442626
