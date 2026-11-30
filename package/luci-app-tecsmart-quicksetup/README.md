@@ -28,7 +28,7 @@ make package/luci-app-tecsmart-quicksetup/clean
 make package/luci-app-tecsmart-quicksetup/compile V=s
 ```
 
-This recipe is a draft until that SDK build passes. Do not install it on a production router as a first test.
+The GitHub Actions workflow builds this file-only package directly with the matching SDK. It does not rebuild LuCI, Lua, or other firmware dependencies: those are declared as runtime package dependencies and are supplied by the target firmware/package feed. The workflow validates that an IPK is produced and uploads it as an artifact. Do not install it on a production router as a first test.
 
 ## Important behavior and safety
 
