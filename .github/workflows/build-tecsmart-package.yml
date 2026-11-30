@@ -43,7 +43,6 @@ jobs:
           set -euo pipefail
           cd "$SDK_DIR"
           ./scripts/feeds update luci packages
-          ./scripts/feeds install -p packages lua
           ./scripts/feeds install -p luci luci-base
           mkdir -p package/luci-app-tecsmart-quicksetup
           cp -a "$GITHUB_WORKSPACE/package/luci-app-tecsmart-quicksetup/." package/luci-app-tecsmart-quicksetup/
@@ -53,7 +52,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$SDK_DIR"
-          make package/feeds/packages/lua/compile V=s
+          make package/utils/lua/compile V=s
 
       - name: Build package
         run: |
