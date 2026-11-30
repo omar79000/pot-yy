@@ -1,0 +1,13 @@
+#!/bin/sh /etc/rc.common
+START=01
+USE_PROCD=0
+start() {
+	PENDING=/etc/simax-quicksetup/pending
+	[ -s "$PENDING" ] || return 0
+	archive="$(sed -n '2p' "$PENDING")"
+	if [ -n "$archive" ] && [ -s "$archive" ]; then
+		logger -t simax-quicksetup "restoring unconfirmed configuration after boot"
+		tar -xzf "$archive" -C /
+		rm -f "$PENDING"
+	fi
+}
