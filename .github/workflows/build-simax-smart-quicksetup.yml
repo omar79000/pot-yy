@@ -1,6 +1,11 @@
 name: Build SIMAX Smart Quick Setup
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "package/luci-app-simax-quicksetup/**"
+      - ".github/workflows/build-simax-smart-quicksetup.yml"
   push:
     branches: [feature/simax-smart-quicksetup]
     paths:
