@@ -1,0 +1,8 @@
+{
+  "admin/network/simax-quicksetup": {
+    "title": "SIMAX Smart Quick Setup",
+    "order": 85,
+    "action": { "type": "view", "path": "simax-quicksetup/main" },
+    "depends": { "acl": [ "luci-app-simax-quicksetup" ] }
+  }
+}

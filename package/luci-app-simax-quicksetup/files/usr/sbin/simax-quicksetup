@@ -1,0 +1,172 @@
+#!/bin/sh
+# SIMAX Smart Quick Setup - conservative, rollback-protected UCI configurator.
+set -eu
+BASE=/etc/simax-quicksetup
+BACKUPS="$BASE/backups"
+PENDING="$BASE/pending"
+ACTION="${1:-}"
+log() { logger -t simax-quicksetup -- "$*"; }
+fail() { echo "ERROR: $*" >&2; exit 1; }
+need_root() { [ "$(id -u)" = 0 ] || fail "root privileges required"; }
+valid_ipv4() {
+	awk -F. 'NF == 4 {
+		for (i=1;i<=4;i++) if ($i !~ /^[0-9]+$/ || $i < 0 || $i > 255) exit 1
+		if ($1 == 0 || $1 == 127 || $1 >= 224) exit 1
+		exit 0
+	} END { if (NR == 0) exit 1 }' <<EOF
+$1
+EOF
+}
+valid_text() { case "$1" in *'
+'*|*'
+'*) return 1;; esac; return 0; }
+radios() { uci -q show wireless 2>/dev/null | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'; }
+json_escape() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+detect() {
+	count=0; list=""
+	for r in $(radios); do
+		count=$((count + 1)); [ -n "$list" ] && list="$list,"
+		list="$list\"$(json_escape "$r")\""
+	done
+	mesh=false; wds=false
+	if command -v iw >/dev/null 2>&1; then
+		iw list 2>/dev/null | grep -qi 'mesh point' && mesh=true || true
+		[ -f /etc/simax-quicksetup/capabilities/wds ] && wds=true || true
+	fi
+	board="$(ubus call system board 2>/dev/null | jsonfilter -e '@.board_name' 2>/dev/null || true)"
+	[ -n "$board" ] || board=unknown
+	printf '{"board":"%s","radio_count":%s,"radios":[%s],"mesh_capable":%s,"wds_candidate":%s,"rollback_seconds":120}\n' "$(json_escape "$board")" "$count" "$list" "$mesh" "$wds"
+}
+restore_backup() {
+	archive="$1"; [ -s "$archive" ] || return 1
+	tar -xzf "$archive" -C /
+	rm -f "$PENDING"
+	/etc/init.d/network restart >/dev/null 2>&1 || true
+	wifi reload >/dev/null 2>&1 || true
+	log "configuration rolled back from $archive"
+}
+make_backup() {
+	mkdir -p "$BACKUPS"; chmod 700 "$BASE" "$BACKUPS"
+	stamp="$(date +%Y%m%d-%H%M%S)"
+	token="$(hexdump -n 12 -v -e '1/1 "%02x"' /dev/urandom)"
+	archive="$BACKUPS/$stamp-$token.tar.gz"
+	set -- etc/config/network etc/config/wireless
+	for item in etc/config/dhcp etc/config/firewall etc/config/system; do
+		[ -f "/$item" ] && set -- "$@" "$item"
+	done
+	tar -czf "$archive" -C / "$@"
+	chmod 600 "$archive"
+	printf '%s\n%s\n' "$token" "$archive" > "$PENDING"; chmod 600 "$PENDING"
+	printf '%s' "$token"
+	(
+		sleep 120
+		if [ -f "$PENDING" ] && [ "$(sed -n '1p' "$PENDING" 2>/dev/null)" = "$token" ]; then
+			restore_backup "$archive" || log "automatic rollback failed; backup=$archive"
+		fi
+	) >/dev/null 2>&1 &
+}
+confirm() {
+	token="${2:-}"
+	[ -f "$PENDING" ] || fail "no pending configuration"
+	expected="$(sed -n '1p' "$PENDING")"
+	[ -n "$token" ] && [ "$token" = "$expected" ] || fail "invalid confirmation token"
+	rm -f "$PENDING"; echo "CONFIRMED"; log "configuration confirmed"
+}
+rollback() {
+	[ -f "$PENDING" ] || fail "no pending configuration"
+	archive="$(sed -n '2p' "$PENDING")"
+	restore_backup "$archive" || fail "rollback failed"
+	echo "ROLLED_BACK"
+}
+apply() {
+	need_root
+	mode="${2:-}"; lan_ip="${3:-}"; ssid="${4:-}"; key="${5:-}"
+	country="${6:-}"; channel="${7:-auto}"; role="${8:-ap}"
+	pppoe_user="${9:-}"; pppoe_pass="${10:-}"; vlan="${11:-}"
+	case "$mode" in ap|mesh|wds|pppoe) ;; *) fail "unknown mode";; esac
+	valid_text "$ssid" && valid_text "$key" && valid_text "$pppoe_user" && valid_text "$pppoe_pass" || fail "newline characters are not allowed"
+	if [ "$mode" = ap ] || [ "$mode" = mesh ] || [ "$mode" = wds ]; then
+		[ -n "$ssid" ] && [ "${#ssid}" -le 32 ] || fail "SSID is required and must be 32 bytes or less"
+		[ -n "$key" ] && [ "${#key}" -ge 8 ] || fail "Wi-Fi password must contain at least 8 characters"
+		[ -n "$lan_ip" ] && valid_ipv4 "$lan_ip" || fail "valid LAN IPv4 address required"
+		[ -z "$country" ] || printf '%s' "$country" | grep -Eq '^[A-Z]{2}$' || fail "country must be a two-letter uppercase code"
+		[ "$channel" = auto ] || printf '%s' "$channel" | grep -Eq '^[0-9]{1,3}$' || fail "invalid channel"
+		[ -z "$vlan" ] || fail "VLAN is disabled in this safe release; no changes were made"
+	fi
+	if [ "$mode" = pppoe ]; then
+		[ -n "$pppoe_user" ] && [ -n "$pppoe_pass" ] || fail "PPPoE credentials are required"
+		[ "${#pppoe_user}" -le 128 ] && [ "${#pppoe_pass}" -le 128 ] || fail "PPPoE credentials are too long"
+		[ -n "$(uci -q get network.wan)" ] || fail "network.wan section not found; no changes were applied"
+	fi
+	radio_list="$(radios)"
+	if [ "$mode" != pppoe ]; then
+		[ -n "$radio_list" ] || fail "no configured Wi-Fi radio found"
+		if [ "$mode" = mesh ]; then
+			command -v iw >/dev/null 2>&1 && iw list 2>/dev/null | grep -qi 'mesh point' || fail "device/driver does not advertise 802.11s mesh support"
+			mesh_wpad=false
+			if command -v apk >/dev/null 2>&1; then
+				apk info -e wpad-mesh-openssl >/dev/null 2>&1 && mesh_wpad=true || apk info -e wpad-mesh-mbedtls >/dev/null 2>&1 && mesh_wpad=true || true
+			elif command -v opkg >/dev/null 2>&1; then
+				opkg status wpad-mesh-openssl >/dev/null 2>&1 && mesh_wpad=true || opkg status wpad-mesh-mbedtls >/dev/null 2>&1 && mesh_wpad=true || true
+			fi
+			[ "$mesh_wpad" = true ] || fail "a mesh-capable wpad package is not installed"
+		fi
+		if [ "$mode" = wds ]; then
+			[ -f /etc/simax-quicksetup/capabilities/wds ] || fail "WDS is not enabled for this board; a validated driver profile is required"
+			[ "$role" = ap ] || [ "$role" = sta ] || fail "WDS role must be ap or sta"
+		fi
+		if [ "$channel" != auto ] && [ "$(printf '%s\n' "$radio_list" | wc -l)" -gt 1 ]; then
+			fail "manual channel selection on multi-radio devices requires a per-radio profile; use auto"
+		fi
+	fi
+	[ ! -f "$PENDING" ] || fail "another configuration is awaiting confirmation or rollback"
+	token="$(make_backup)"
+	if [ "$mode" = ap ]; then
+		uci set dhcp.lan.ignore='1'
+		uci set dhcp.lan.ra='disabled'
+		uci set dhcp.lan.dhcpv6='disabled'
+		uci set dhcp.lan.ndp='disabled'
+		uci set network.lan.proto='static'; uci set network.lan.ipaddr="$lan_ip"; uci set network.lan.netmask='255.255.255.0'
+		for radio in $radio_list; do
+			sec="simax_ap_$radio"; uci -q delete "wireless.$sec" || true
+			uci set "wireless.$sec=wifi-iface"; uci set "wireless.$sec.device=$radio"
+			uci set "wireless.$sec.mode=ap"; uci set "wireless.$sec.network=lan"
+			uci set "wireless.$sec.ssid=$ssid"
+			if [ -n "$key" ]; then uci set "wireless.$sec.encryption=psk2"; uci set "wireless.$sec.key=$key"
+			else uci set "wireless.$sec.encryption=none"; fi
+		done
+	elif [ "$mode" = mesh ]; then
+		uci set dhcp.lan.ignore='1'
+		uci set network.lan.proto='static'; uci set network.lan.ipaddr="$lan_ip"; uci set network.lan.netmask='255.255.255.0'
+		radio="$(printf '%s\n' "$radio_list" | tail -n 1)"; sec=simax_mesh
+		uci -q delete "wireless.$sec" || true; uci set "wireless.$sec=wifi-iface"
+		uci set "wireless.$sec.device=$radio"; uci set "wireless.$sec.mode=mesh"
+		uci set "wireless.$sec.network=lan"; uci set "wireless.$sec.mesh_id=$ssid"
+		uci set "wireless.$sec.encryption=sae"; uci set "wireless.$sec.key=$key"
+	elif [ "$mode" = wds ]; then
+		uci set dhcp.lan.ignore='1'
+		uci set network.lan.proto='static'; uci set network.lan.ipaddr="$lan_ip"; uci set network.lan.netmask='255.255.255.0'
+		radio="$(printf '%s\n' "$radio_list" | tail -n 1)"; sec=simax_wds
+		uci -q delete "wireless.$sec" || true; uci set "wireless.$sec=wifi-iface"
+		uci set "wireless.$sec.device=$radio"; uci set "wireless.$sec.mode=$role"
+		uci set "wireless.$sec.network=lan"; uci set "wireless.$sec.ssid=$ssid"
+		uci set "wireless.$sec.wds=1"; uci set "wireless.$sec.encryption=psk2"; uci set "wireless.$sec.key=$key"
+	elif [ "$mode" = pppoe ]; then
+		uci set network.wan.proto='pppoe'; uci set network.wan.username="$pppoe_user"; uci set network.wan.password="$pppoe_pass"
+	fi
+	if [ -n "$country" ] && [ "$mode" != pppoe ]; then for radio in $radio_list; do uci set "wireless.$radio.country=$country"; done; fi
+	if [ "$channel" != auto ] && [ "$mode" != pppoe ]; then for radio in $radio_list; do uci set "wireless.$radio.channel=$channel"; done; fi
+	uci commit network; uci commit wireless
+	[ -f /etc/config/dhcp ] && uci commit dhcp
+	echo "PENDING_TOKEN=$token"
+	log "applying mode=$mode with 120-second rollback window"
+	( sleep 2; /etc/init.d/network restart >/dev/null 2>&1; wifi reload >/dev/null 2>&1 ) >/dev/null 2>&1 &
+	echo "A 120-second rollback timer is active. Confirm after reconnecting."
+}
+case "$ACTION" in
+	detect) detect ;;
+	apply) apply "$@" ;;
+	confirm) confirm "$@" ;;
+	rollback) rollback ;;
+	*) echo "Usage: $0 {detect|apply MODE ...|confirm TOKEN|rollback}" >&2; exit 2 ;;
+esac
