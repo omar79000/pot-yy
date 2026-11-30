@@ -38,29 +38,25 @@ jobs:
           test -n "$SDK_DIR"
           echo "SDK_DIR=$SDK_DIR" >> "$GITHUB_ENV"
 
-      - name: Prepare LuCI feed and local package
+      - name: Prepare local package
         run: |
           set -euo pipefail
           cd "$SDK_DIR"
-          ./scripts/feeds update luci packages
-          ./scripts/feeds install -p luci luci-base
           mkdir -p package/luci-app-tecsmart-quicksetup
           cp -a "$GITHUB_WORKSPACE/package/luci-app-tecsmart-quicksetup/." package/luci-app-tecsmart-quicksetup/
           make defconfig
 
-      - name: Build Lua development dependency for LuCI
-        run: |
-          set -euo pipefail
-          cd "$SDK_DIR"
-          make package/utils/lua/compile V=s
-
-      - name: Build package
+      - name: Build standalone Tecsmart package
         run: |
           set -euo pipefail
           cd "$SDK_DIR"
           make package/luci-app-tecsmart-quicksetup/clean
           make package/luci-app-tecsmart-quicksetup/compile V=s
-          find bin/packages -type f -name 'luci-app-tecsmart-quicksetup_*.ipk' -print -quit | grep -q .
+          IPK="$(find bin/packages -type f -name 'luci-app-tecsmart-quicksetup_*.ipk' -print -quit)"
+          test -n "$IPK"
+          echo "Built package: $IPK"
+          sha256sum "$IPK"
+          ls -lh "$IPK"
 
       - name: Upload package artifact
         uses: actions/upload-artifact@v4
