@@ -8,3 +8,7 @@ Extraction workflow: https://github.com/omar79000/omar-open-wrt/actions/runs/464
 The extracted files include the LuCI view, active shell backend, saved backend copy, LuCI menu, rpcd ACL, and package file list. The active backend passes `sh -n`; the saved `.save` copy fails syntax validation and is preserved unchanged.
 
 Phase 2 static audit: [`PORTING-AUDIT-PHASE2.md`](PORTING-AUDIT-PHASE2.md). The audit confirms the UI/backend 16-argument mapping and records behavioral details, risks, and outstanding compatibility evidence.\n\nThis is an original source snapshot, not yet a portable/installable OpenWrt package. AP mode disables/stops firewall, dnsmasq, and odhcpd and schedules reboot. Review dependencies, ACL privileges, target release, radio/driver capabilities, and network topology before deployment.
+
+## Portable package draft
+
+A separate package recipe is available in [`package/luci-app-tecsmart-quicksetup/`](package/luci-app-tecsmart-quicksetup/). See the [phase 2 porting audit](PORTING-AUDIT-PHASE2.md) for verified firmware metadata, dependencies, static checks, and remaining risks. The matching OpenWrt 25.12.4 ramips/mt7621 SDK build is being checked by [GitHub Actions](https://github.com/omar79000/pot-yy/actions/workflows/build-tecsmart-package.yml). The package is not considered ready until that build succeeds and a recoverable-device test is completed.
