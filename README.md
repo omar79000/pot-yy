@@ -7,4 +7,4 @@ Extraction workflow: https://github.com/omar79000/omar-open-wrt/actions/runs/464
 
 The extracted files include the LuCI view, active shell backend, saved backend copy, LuCI menu, rpcd ACL, and package file list. The active backend passes `sh -n`; the saved `.save` copy fails syntax validation and is preserved unchanged.
 
-This is an original source snapshot, not yet a portable/installable OpenWrt package. AP mode disables/stops firewall, dnsmasq, and odhcpd and schedules reboot. Review dependencies, ACL privileges, target release, radio/driver capabilities, and network topology before deployment.
+Phase 2 static audit: [`PORTING-AUDIT-PHASE2.md`](PORTING-AUDIT-PHASE2.md). The audit confirms the UI/backend 16-argument mapping and records behavioral details, risks, and outstanding compatibility evidence.\n\nThis is an original source snapshot, not yet a portable/installable OpenWrt package. AP mode disables/stops firewall, dnsmasq, and odhcpd and schedules reboot. Review dependencies, ACL privileges, target release, radio/driver capabilities, and network topology before deployment.
