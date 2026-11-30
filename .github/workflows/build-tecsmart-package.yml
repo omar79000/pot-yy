@@ -1,0 +1,64 @@
+name: Build Tecsmart Quick Setup package
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "package/luci-app-tecsmart-quicksetup/**"
+      - ".github/workflows/build-tecsmart-package.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install SDK host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang flex bison g++ gawk \
+            gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev \
+            python3-setuptools rsync unzip zlib1g-dev file wget zstd
+
+      - name: Download and verify matching OpenWrt SDK
+        run: |
+          set -euo pipefail
+          SDK_URL="https://downloads.openwrt.org/releases/25.12.4/targets/ramips/mt7621/openwrt-sdk-25.12.4-ramips-mt7621_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
+          SDK_SHA256="03f4766fcfbae86a814cbbf194226fa7e9ec66be2d4273bc1a0927a72a43a333"
+          curl -fL --retry 3 "$SDK_URL" -o /tmp/openwrt-sdk.tar.zst
+          echo "$SDK_SHA256  /tmp/openwrt-sdk.tar.zst" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/openwrt-sdk"
+          tar --zstd -xf /tmp/openwrt-sdk.tar.zst -C "$RUNNER_TEMP/openwrt-sdk"
+          SDK_DIR="$(find "$RUNNER_TEMP/openwrt-sdk" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          test -n "$SDK_DIR"
+          echo "SDK_DIR=$SDK_DIR" >> "$GITHUB_ENV"
+
+      - name: Prepare LuCI feed and local package
+        run: |
+          set -euo pipefail
+          cd "$SDK_DIR"
+          ./scripts/feeds update luci
+          ./scripts/feeds install -p luci luci-base
+          mkdir -p package/luci-app-tecsmart-quicksetup
+          cp -a "$GITHUB_WORKSPACE/package/luci-app-tecsmart-quicksetup/." package/luci-app-tecsmart-quicksetup/
+          make defconfig
+
+      - name: Build package
+        run: |
+          set -euo pipefail
+          cd "$SDK_DIR"
+          make package/luci-app-tecsmart-quicksetup/clean
+          make package/luci-app-tecsmart-quicksetup/compile V=s
+          find bin/packages -type f -name 'luci-app-tecsmart-quicksetup_*.ipk' -print -quit | grep -q .
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: luci-app-tecsmart-quicksetup-openwrt-25.12.4-ramips-mt7621
+          path: ${{ env.SDK_DIR }}/bin/packages/**/luci-app-tecsmart-quicksetup_*.ipk
+          if-no-files-found: error
+          retention-days: 30
