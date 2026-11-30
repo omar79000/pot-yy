@@ -12,3 +12,15 @@ Phase 2 static audit: [`PORTING-AUDIT-PHASE2.md`](PORTING-AUDIT-PHASE2.md). The 
 ## Portable package draft
 
 A separate package recipe is available in [`package/luci-app-tecsmart-quicksetup/`](package/luci-app-tecsmart-quicksetup/). See the [phase 2 porting audit](PORTING-AUDIT-PHASE2.md) for verified firmware metadata, dependencies, static checks, and remaining risks. The matching OpenWrt 25.12.4 ramips/mt7621 SDK build is being checked by [GitHub Actions](https://github.com/omar79000/pot-yy/actions/workflows/build-tecsmart-package.yml). The package is not considered ready until that build succeeds and a recoverable-device test is completed.
+
+## New independent project: SIMAX Smart Quick Setup
+
+Development branch: [feature/simax-smart-quicksetup](https://github.com/omar79000/pot-yy/tree/feature/simax-smart-quicksetup)
+
+This is a new device-aware LuCI application, separate from the preserved Tecsmart extraction. It introduces guarded AP, Mesh, WDS and PPPoE paths with configuration backup and timed rollback. The firewall remains enabled and WAN is modified only when PPPoE is explicitly selected.
+
+Current development package: [luci-app-simax-quicksetup](package/luci-app-simax-quicksetup/)
+
+Status: early development / draft PR. VLAN is intentionally blocked pending validated DSA/swconfig profiles. WDS is fail-closed unless a validated board/driver profile is installed. No live-router tests or verified build artifact are available yet.
+
+Draft pull request: https://github.com/omar79000/pot-yy/pull/1
