@@ -1,4 +1,5 @@
 name: Build Tecsmart Quick Setup package
+# Build runs against the original firmware release and target.
 
 on:
   push:
